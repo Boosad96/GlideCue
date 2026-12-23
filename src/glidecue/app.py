@@ -53,9 +53,9 @@ class Window(QWidget):
         self.setWindowTitle("GlideCue")
         self.resize(810, 584)
         self.setMinimumWidth(690)
-        self.key = os.environ.get("OPENAI_API_KEY", "")
+        self.key = os.environ.pop("OPENAI_API_KEY", "")
         self.service = os.environ.get("GLIDECUE_URL", "").rstrip("/")
-        self.token = os.environ.get("GLIDECUE_TOKEN", "")
+        self.token = os.environ.pop("GLIDECUE_TOKEN", "")
         self.workers = ThreadPoolExecutor(max_workers=1)
         self.busy = False
         content = box(self, 32, 14)
@@ -249,7 +249,7 @@ class Window(QWidget):
                 layout,
                 "Up to 15 seconds. Send this recording to "
                 + (url or "OpenAI")
-                + " for transcription? Review the text before previewing.",
+                + " for transcription? Review the text before starting.",
             )
             choices(layout, "Stop and transcribe")
             timeout = QTimer(w)
@@ -265,7 +265,7 @@ class Window(QWidget):
             wav = recorder.finish()
             text = self.request(lambda: planner.transcribe(key, wav, url))
             self.goal.setText(text)
-            self.status.setText("Review the transcript, then preview your step.")
+            self.status.setText("Review the transcript, then select Run task.")
         except Problem as err:
             self.status.setText(str(err))
         except Exception:
@@ -335,7 +335,7 @@ class Window(QWidget):
             self.status.setText(str(exc))
         except Exception as exc:
             self.status.setText(
-                f"Stopped safely after {type(exc).__name__}. Check the action log and target application."
+                f"Stopped after {type(exc).__name__}. Check the action log and target application."
             )
         finally:
             self.busy = False

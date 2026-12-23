@@ -40,4 +40,4 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install uv==0.13.9
       - run: uv run --locked python tools/windows_smoke.py
-      - run: uv run --locked python tools/windows_tasks.py
+      - run: uv run --locked --with "playwright>=1.60,<2" python tools/windows_tasks.py

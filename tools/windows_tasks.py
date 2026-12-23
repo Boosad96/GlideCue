@@ -1,7 +1,6 @@
 """Five isolated Windows desktop scenarios. Uses deterministic decisions, never live AI."""
 
 import os
-import subprocess
 import sys
 import tempfile
 import threading
@@ -10,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from playwright.sync_api import sync_playwright
 from PySide6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
 
 from glidecue import desktop, engine, planner
@@ -101,22 +101,38 @@ def main():
                     Path(os.environ["ProgramFiles(x86)"])
                     / "Microsoft/Edge/Application/msedge.exe"
                 )
-            subprocess.Popen(
-                [
-                    str(chrome),
-                    "--force-renderer-accessibility",
-                    "--no-first-run",
-                    "--no-default-browser-check",
-                    "--disable-background-networking",
-                    "--user-data-dir=" + str(folder / page),
-                    f"--app=http://127.0.0.1:{http.server_port}/{page}",
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            desktop.pause(4, stop)
-            assert "Test workspace" in driver.ui.GetForegroundControl().Name
-            run(page, steps)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(
+                    executable_path=str(chrome),
+                    headless=False,
+                    args=["--force-renderer-accessibility"],
+                )
+                try:
+                    tab = browser.new_page(no_viewport=True)
+                    tab.goto(f"http://127.0.0.1:{http.server_port}/{page}")
+                    tab.bring_to_front()
+                    tab.locator("input").first.focus()
+                    driver.settle()
+                    shell = driver.ui.WindowControl(
+                        searchDepth=1, SubName="Test workspace"
+                    )
+                    if shell.Exists(4):
+                        shell.SetActive()
+                    driver.settle()
+                    title = driver.ui.GetForegroundControl().Name
+                    assert "Test workspace" in title, (
+                        f"Local page not active (title {title[:70]!r})"
+                    )
+                    tab.locator("input").first.focus()
+                    driver.settle()
+                    print(
+                        "Browser focus",
+                        driver.ui.GetFocusedControl().ControlTypeName,
+                        flush=True,
+                    )
+                    run(page, steps)
+                finally:
+                    browser.close()
 
         failures = []
 
