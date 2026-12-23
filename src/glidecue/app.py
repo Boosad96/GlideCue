@@ -3,21 +3,18 @@
 import argparse
 import os
 import sys
-import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
-    QButtonGroup,
     QDialog,
     QLineEdit,
     QWidget,
 )
 
-from . import desktop, planner
+from . import desktop, engine, planner
 from .planner import Problem
 from .ui import STYLE, Preview, Waves, box, button, frame, icon, label
 
@@ -79,7 +76,7 @@ class Window(QWidget):
         hero_box.addStretch()
         hero_box.addWidget(label("How can I help?", "title"))
         hero_box.addWidget(
-            label("Guide or control your desktop, one step at a time.", "muted")
+            label("Give your Windows agent a task to complete.", "muted")
         )
         hero_box.addStretch()
         content.addWidget(hero, 2)
@@ -91,33 +88,38 @@ class Window(QWidget):
         self.goal.returnPressed.connect(self.start)
         editor.addWidget(self.goal)
         controls = box(horizontal=True)
-        switch = frame("mode")
-        buttons = box(switch, 4, 0, True)
-        self.modes = QButtonGroup(self)
-        self.guide = button(" Guide me", lambda: None, "segment", "guide")
-        self.act = button(" Take action", lambda: None, "segment", "click")
-        for b in (self.guide, self.act):
-            b.setCheckable(True)
-            self.modes.addButton(b)
-            buttons.addWidget(b)
-        self.guide.setChecked(True)
-        controls.addWidget(switch)
+        controls.addWidget(label("F8   •   Emergency stop", "muted"))
         controls.addStretch()
         microphone = button("", self.record, "", "mic")
         microphone.setAccessibleName("Record voice command")
         microphone.setToolTip("Record up to 15 seconds")
         controls.addWidget(microphone)
-        go = button(" Preview step", self.start, "primary", "arrow", "#132c28")
+        go = button(" Run task", self.start, "primary", "arrow", "#132c28")
         controls.addWidget(go)
         editor.addLayout(controls)
         content.addWidget(panel)
         content.addSpacing(10)
-        content.addWidget(label("QUICK COMMANDS", "eyebrow"))
+        content.addWidget(label("EXAMPLE TASKS", "eyebrow"))
         cards = box(horizontal=True)
         for title, command, symbol, color in [
-            ("Pick a target", "Click", "click", "#75eccd"),
-            ("Scroll down", "Scroll down", "scroll", "#93baff"),
-            ("Type text", "Type ", "type", "#c2a5ff"),
+            (
+                "Search the web",
+                "Open the browser and search for lunar eclipse dates",
+                "click",
+                "#75eccd",
+            ),
+            (
+                "Fill a form",
+                "Fill the visible form with sample data. Do not submit.",
+                "scroll",
+                "#93baff",
+            ),
+            (
+                "Write a note",
+                "Open Notepad and write a short checklist for tomorrow.",
+                "type",
+                "#c2a5ff",
+            ),
         ]:
             cards.addWidget(
                 button(
@@ -139,7 +141,7 @@ class Window(QWidget):
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(42)
         footer.addWidget(self.status, 1)
-        footer.addWidget(button("How it works", self.help, "subtle"))
+        footer.addWidget(button("Action logs", self.logs, "subtle"))
         content.addLayout(footer)
         self.refresh()
 
@@ -151,54 +153,30 @@ class Window(QWidget):
                 if self.service and self.token
                 else "API configured"
                 if self.key
-                else "Offline mode"
+                else "Setup needed"
             )
         )
-        self.goal.setPlaceholderText(
-            "Where can I change the theme?"
-            if self.token and self.service or self.key
-            else "Try “Point at 500, 500” or choose a command below"
-        )
+        self.goal.setPlaceholderText("Open Notepad and write a short shopping list")
         self.status.setText(
-            "Each action needs your approval. Screenshots stay local until shared."
+            "Routine actions run automatically. Stay present and press F8 to stop."
         )
 
     def example(self, command):
         self.goal.setText(command)
-        self.act.setChecked(True)
         self.goal.setFocus()
-        self.status.setText(
-            "Add the text to type, then preview and select a field."
-            if command == "Type "
-            else "Preview your screen, then select a spot for this action."
-        )
 
-    def help(self):
-        w, layout = dialog("Your first step", self)
-        for head, body in [
-            (
-                "01    Try it offline",
-                "Leave Guide me selected. Enter Point at 500, 500 and preview the center of your display. Coordinates run from 0 to 1000.",
-            ),
-            (
-                "02    Select a target",
-                "Quick commands switch to Take action. Try Click, Scroll up, Scroll down, or Type Hello. Pick a spot on the preview and check it carefully. Use a blank document to practice.",
-            ),
-            (
-                "03    Ask in your own words",
-                "In Settings add your API key or Pro credentials for voice and visual guidance. Hide private content before sharing. Press Esc in a dialog to cancel before approval.",
-            ),
-        ]:
-            layout.addWidget(label(head))
-            note(layout, body)
-        layout.addWidget(button("Got it", w.accept, "primary"))
-        w.exec()
+    def logs(self):
+        folder = engine.Journal().path.parent
+        if sys.platform == "win32":
+            os.startfile(folder)
+        else:
+            self.status.setText(str(folder))
 
     def settings(self):
         w, layout = dialog("Settings", self)
         note(
             layout,
-            "Credentials stay in memory for this session. Leave all fields empty for offline commands.",
+            "Credentials stay in memory for this session. Choose your own key or a hosted account.",
         )
         fields = []
         for name, value, secret in [
@@ -235,9 +213,7 @@ class Window(QWidget):
                 raise Problem("Invalid Pro token.")
             return self.token, planner.origin(self.service)
         if not self.key:
-            raise Problem(
-                "Add an API key in Settings, or use an offline quick command."
-            )
+            raise Problem("Add an API key or Pro token in Settings.")
         return self.key, ""
 
     def request(self, fn):
@@ -303,126 +279,92 @@ class Window(QWidget):
         if self.busy:
             return
         goal = self.goal.text().strip()
-        if not planner.clean(goal, 500) or goal.lower() == "type":
-            self.status.setText("Enter a command first. For example, Type Hello")
+        if not planner.clean(goal, 500):
+            self.status.setText("Enter a task to run.")
             return
-        guide = self.guide.isChecked()
-        try:
-            step = planner.local(goal, guide)
-            provider = None if step else self.provider()
-        except Problem as err:
-            self.status.setText(str(err))
+        if sys.platform != "win32":
+            self.status.setText("The automatic desktop agent needs Windows 10 or 11.")
             return
-        self.busy = True
-        self.hide()
-        QTimer.singleShot(450, lambda: self.preview(goal, guide, step, provider))
-
-    def screen_dialog(self, title, image, pick):
-        screen = QApplication.primaryScreen().availableGeometry()
-        w, layout = dialog(title, None, min(620, int(screen.width() * 0.85)))
-        w.resize(
-            min(1100, int(screen.width() * 0.92)), min(850, int(screen.height() * 0.9))
-        )
-        view = Preview(image, pick)
-        layout.addWidget(view, 1)
-        return w, layout, view
-
-    def preview(self, goal, guide, step, provider):
+        if not self.key and not self.token:
+            self.settings()
         try:
-            image = desktop.capture()
-            started = time.monotonic()
-            if provider:
-                key, url = provider
-                small = desktop.scaled(image)
-                w, layout, _ = self.screen_dialog("Review before sharing", small, False)
-                note(
-                    layout,
-                    "Send this screen and your request to "
-                    + (url + " and OpenAI" if url else "OpenAI")
-                    + "? Hide private content first. API charges or plan limits may apply.",
-                )
-                note(layout, goal)
-                choices(layout, "Share this screen")
-                if not w.exec():
-                    raise Problem("Canceled before upload.")
-                png = desktop.encode(small)
-                step = self.request(lambda: planner.plan(key, goal, png, guide, url))
-            if step.kind == "answer":
-                w, layout = dialog("Assistant reply")
-                note(layout, step.hint)
-                layout.addWidget(button("Done", w.accept, "primary"))
-                w.exec()
-                raise Problem("Guidance finished. No input sent.")
-            readonly = guide or step.kind == "point"
-            w, layout, view = self.screen_dialog(
-                "Guide • screen snapshot" if readonly else "Review one action",
-                image,
-                True,
+            key, url = self.provider()
+            w, layout = dialog("Run this task automatically?", self)
+            note(layout, goal)
+            note(
+                layout,
+                "This will send repeated full-screen images and your task to "
+                + (url + " and OpenAI" if url else "OpenAI")
+                + ". Up to 20 steps or 4 minutes. Usage charges may apply.",
             )
             note(
                 layout,
-                step.hint
-                if provider
-                else "Select a spot to move the marker. Esc cancels this step.",
+                "Close private windows first. The agent will click and type automatically. It asks about detected sensitive actions and Enter. Detection can miss risks. Stay present and press F8 to stop. Local action logs may include visible labels.",
             )
-            detail = note(layout, "Pick a target in the screenshot.")
-            if step.literal:
-                note(
-                    layout,
-                    "Click the field and type this exact text without pressing Enter",
-                )
-                note(layout, step.literal)
-            yes = choices(layout, "Done" if readonly else "Approve " + step.kind)
-            yes.setEnabled(False)
-
-            def select(x, y):
-                nonlocal step
-                step = replace(step, x=x, y=y)
-                view.target = (x, y)
-                view.update()
-                px, py = desktop.pixels(step, image)
-                detail.setText(
-                    f"{step.kind.capitalize()}  •  {px}, {py} px   /   {image.width()} × {image.height()}"
-                    + (
-                        "   •   No input will be sent"
-                        if readonly
-                        else "   •   Verify the marker before approving"
-                    )
-                )
-                yes.setEnabled(True)
-
-            view.picked.connect(select)
-            if step.x >= 0:
-                select(step.x, step.y)
+            choices(layout, "Start agent")
             if not w.exec():
-                raise Problem("Canceled. No desktop action taken.")
-            if readonly:
-                raise Problem("Guidance finished. No input sent.")
-            QTimer.singleShot(350, lambda: self.dispatch(step, image, started))
-        except Problem as err:
-            self.finish(str(err))
-        except Exception:
-            self.finish("Preview failed. Check display and API access.")
+                return
+            self.busy = True
+            self.hide()
+            with desktop.Emergency() as stop:
+                self.stop = stop
+                desktop.pause(0.65, stop)
+                driver = desktop.Windows(stop)
+                log = engine.Journal()
 
-    def dispatch(self, step, image, started):
-        try:
-            desktop.execute(step, image, started)
-            self.finish(
-                f"{step.kind.capitalize()} sent. Check the target app before continuing."
-            )
-        except Problem as err:
-            self.finish(str(err))
-        except Exception:
-            self.finish(
-                "Input may be incomplete. Check the app and accessibility permissions."
-            )
+                def decide(task, frame, history):
+                    png = desktop.encode(desktop.scaled(frame.image))
+                    job = self.workers.submit(
+                        planner.plan, key, task, png, list(history), "windows", url
+                    )
+                    while not job.done():
+                        if stop.wait(0.04):
+                            job.cancel()
+                            raise Problem("Emergency stop. Pending reply discarded.")
+                        QApplication.processEvents()
+                    return job.result()
 
-    def finish(self, message):
-        self.status.setText(message)
-        self.busy = False
-        self.show()
-        self.raise_()
-        self.activateWindow()
+                outcome, reason = engine.run(
+                    goal, driver, decide, self.confirm, log, stop
+                )
+                self.status.setText(
+                    ("Agent reports completion. " if outcome == "done" else "Stopped. ")
+                    + reason
+                )
+        except Problem as exc:
+            self.status.setText(str(exc))
+        except Exception as exc:
+            self.status.setText(
+                f"Stopped safely after {type(exc).__name__}. Check the action log and target application."
+            )
+        finally:
+            self.busy = False
+            self.show()
+            self.raise_()
+            self.activateWindow()
+
+    def confirm(self, action, frame, control):
+        w, layout = dialog("Approval required", None, 650)
+        w.resize(780, 590)
+        view = Preview(frame.image, False)
+        if action.kind == "click":
+            view.target = (action.x, action.y)
+        layout.addWidget(view, 1)
+        note(
+            layout,
+            f"{action.kind.upper()} {action.value} • {action.target} • {action.risk}",
+        )
+        note(layout, action.reason)
+        note(layout, "Detected control • " + (control or "Unknown"))
+        yes = choices(layout, "Approve once")
+        yes.setFocusPolicy(Qt.NoFocus)
+        timer = QTimer(w)
+        timer.timeout.connect(lambda: w.reject() if self.stop.is_set() else None)
+        timer.start(50)
+        allowed = w.exec()
+        timer.stop()
+        desktop.pause(0.5, self.stop)
+        return bool(allowed)
 
     def closeEvent(self, event):
         self.workers.shutdown(wait=False, cancel_futures=True)
@@ -443,7 +385,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Start the GlideCue desktop assistant."
     )
-    parser.add_argument("--version", action="version", version="GlideCue 0.1.0")
+    parser.add_argument("--version", action="version", version="GlideCue 0.2.0")
     parser.parse_args()
     app = make_app()
     window = Window()

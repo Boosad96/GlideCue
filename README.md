@@ -1,50 +1,35 @@
-# GlideCue
+# GlideCue • Windows vision agent
 
-**Ask by voice or text. Check the target. Approve one step.**
+Give a task by voice or text. GlideCue observes the desktop, asks a vision model for the next step, executes it with PyAutoGUI and looks again. **Routine steps run automatically.** Press **F8** from any window to stop.
 
-GlideCue is a Python desktop assistant for people who want to see where an assistant will click before letting it act. Use it offline to point, click, type or scroll. Connect your own OpenAI API key for visual guidance and short voice commands.
+![GlideCue desktop agent](docs/glidecue.png)
 
-![GlideCue in offline mode, showing Guide me, Take action and quick commands](docs/glidecue.png)
+## Install on Windows
 
-## Start in a minute
+Use a normal, non-admin session with one display. Install [Python 3.12](https://www.python.org/downloads/) and Git. In PowerShell run
 
-Use a desktop session with Python 3.11 or newer, Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Python 3.12 is the tested version. The first run downloads Qt and other dependencies.
-
-```sh
+```powershell
 git clone https://github.com/Boosad96/GlideCue.git
 cd GlideCue
-uv run --locked --no-dev glidecue
+py -3.12 -m pip install uv
+py -3.12 -m uv run --locked --no-dev glidecue
 ```
 
-Alternatively, from the source directory, install with `python -m pip install .` in a virtual environment and run `python -m glidecue`. The pip path resolves dependencies independently of the uv lockfile.
+Alternatively install the downloaded source in a virtual environment with `python -m pip install .` and run `python -m glidecue`. Version 0.2 replaces the old guide interface.
 
-**Try it without an account.** Open a blank document behind GlideCue. Leave **Guide me** on, enter `Point at 500, 500` and select **Preview step**. A marker appears at the center of a still image. Nothing is clicked. Next, select **Type text**, complete the command as `Type Hello GlideCue`, preview, select the empty document on the image, check the marker and choose **Approve type**.
+1. In **Settings** provide your own OpenAI API key for this session. Alternatively set `OPENAI_API_KEY` before starting. Free client use has no subscription requirement. API usage is separately billed. Keep your API project budget low during testing.
+2. Use a clean desktop. Try **Open Notepad and write a shopping list**. The microphone records up to 15 seconds. Select **Stop and transcribe** before timeout. Check the transcript and select **Run task**.
+3. The start dialog authorizes repeated screenshots and automatic input for this task. Keep watching. The agent pauses on detected sends, deletes, payments, uncertain clicks and Enter. Verify the actual target. Press F8 to interrupt. See [limitations](SECURITY.md).
+4. Review the result yourself. The agent stops on a model completion report, a safety stop, repeated steps, 20 steps or a four-minute budget checked between operations. In-flight network operations can finish later.
 
-| Command | What happens |
-| --- | --- |
-| `Point at 500, 500` | Mark the center. Both axes range from 0 to 1000. |
-| `Click` | Pick a spot, then approve one left click. |
-| `Scroll down` or `Scroll up` | Pick the region to scroll three wheel steps. |
-| `Type Hello` | Click the selected field and type literal text, up to 120 printable ASCII characters. No Enter key. |
-| `Where is the search field?` | With a provider configured, preview a screenshot for AI guidance. |
+## How it works
 
-**Guide me** never injects input. Quick commands choose **Take action**. You can switch back to **Guide me** before previewing. Esc cancels an open dialog. After approval the action is immediate and cannot be recalled. A changed target area or a preview over 60 seconds old cancels execution. Animated content and a blinking caret can trigger this check.
+- Qt captures the primary screen, scales a copy to a maximum edge of 1440 pixels and sends it with the goal and up to eight recent action summaries. The default model is `gpt-5.4-mini` using [structured responses](https://developers.openai.com/api/docs/guides/structured-outputs). Voice uses [file transcription](https://developers.openai.com/api/docs/guides/speech-to-text) with `gpt-transcribe`.
+- The planner may click, type one printable ASCII line, scroll, wait, open a browser, Notepad or Explorer, or use a limited key set. It cannot supply shell commands to a process launcher, arbitrary application paths or arbitrary key chords. Only use US keyboard layout for this preview.
+- Windows UI Automation inspects the focused control and click target. F8 uses a dedicated Windows message queue. Actions and decisions are logged to `%LOCALAPPDATA%\GlideCue\logs`. Typed values are replaced by lengths. Review the logs privately.
+- **Optional hosted service** accepts an HTTPS origin and Pro token in Settings. Approved screen and voice data then go through that provider. No service secrets or billing code are distributed here. No commercial subscription is needed to bring your own key.
 
-## Desktop support
-
-- **Linux** uses X11 and XTEST. The input path was tested on a virtual X11 display. Wayland is unsupported. If Qt reports a missing xcb library, install your distribution's Qt xcb runtime dependencies, including libxcb-cursor.
-- **Windows and macOS** have experimental input adapters. Real-device verification is pending. On macOS the launching application may need Screen Recording, Accessibility and optionally Microphone permissions. On Windows use a normal, non-elevated desktop.
-- Use one display. Test on a blank document first. Scaling, input focus, keyboard layout and OS permissions can change behavior. Never use this on a password prompt, shell, payment page or sensitive document.
-
-## Optional AI and voice
-
-Open **Settings** and enter your own OpenAI API key for this session, or supply `OPENAI_API_KEY` through your environment. API usage may incur separate charges. Select the microphone and press **Stop and transcribe** within 15 seconds. Edit the transcript before continuing. Timeout discards the recording.
-
-For an AI request the client asks before sending one full-screen PNG scaled to at most 1440 pixels per side and your request. The [Responses API](https://developers.openai.com/api/docs/guides/structured-outputs) returns a single structured step using `gpt-5.4-mini`. Voice uses [file transcription](https://developers.openai.com/api/docs/guides/speech-to-text) with `gpt-transcribe`. Model access depends on your account. The model cannot supply text to the typing adapter. Review every suggestion.
-
-**Hosted access** is optional. If your provider has issued a Pro token, enter the trusted HTTPS origin and token in Settings or set `GLIDECUE_URL` and `GLIDECUE_TOKEN`. This routes approved uploads through that service to OpenAI. No hosted plan is required for the free client. This repository includes no hosted service or bundled credentials.
-
-## Development
+## Tests and development
 
 ```sh
 uv sync --locked
@@ -53,8 +38,6 @@ uv run --locked ruff check .
 uv build
 ```
 
-The tests use an offscreen Qt display, mock API calls and simulated input. They do not click your desktop. See [security and privacy](SECURITY.md) before reporting issues. Reproducible bug reports with OS, display scaling and a nonsensitive example are especially useful.
+The unit suite simulates provider replies. The separate Windows input job uses a dedicated test window, synthetic instructions and a real F8 key event. Completion reports from a model are not independent proof of success.
 
-GlideCue is an independent implementation inspired by the public [Skydive workflow](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). It does not access ChatGPT sessions or private interfaces. It uses discrete snapshots and reviewed steps. Continuous listening and autonomous multi-step control are outside this release.
-
-Free for personal and internal business use under the [GlideCue Client License](LICENSE). Source available. Third-party libraries keep their own licenses.
+GlideCue is an independent implementation inspired by [Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). No ChatGPT account session or private API is used. See the [source-available license](LICENSE) for free personal and internal business use.

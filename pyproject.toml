@@ -4,17 +4,18 @@ build-backend = "hatchling.build"
 
 [project]
 name = "glidecue"
-version = "0.1.0"
-description = "Ask by voice or text. See the next step on your desktop. Approve one action at a time."
+version = "0.2.0"
+description = "A Windows vision agent that acts on your instructions, with a global stop key and local audit log."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "LicenseRef-GlideCue-Client"
 license-files = ["LICENSE"]
 dependencies = [
   "PySide6-Addons>=6.10,<7",
   "httpx>=0.28,<1",
   "python-xlib>=0.33,<1; sys_platform=='linux'",
-  "pynput>=1.8.2,<2; sys_platform=='darwin' or sys_platform=='win32'",
+  "PyAutoGUI==0.9.54; sys_platform!='darwin'",
+  "uiautomation>=2.0.20,<3; sys_platform=='win32'",
 ]
 
 [project.scripts]

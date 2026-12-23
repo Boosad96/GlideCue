@@ -1,21 +1,17 @@
 # Security and privacy
 
-This is an early desktop-control release. Use a non-administrator session with test data. Stay present for each action.
+GlideCue sends input into the active session. Run this early preview on a disposable, single-display Windows desktop with test data. Use standard privileges. Stay present throughout. Do not run in a shell, banking app, password manager, administrator prompt or personal inbox.
 
-## What leaves the computer
+## Trust and data
 
-- Offline commands use a local screenshot and do not call a provider. The client has no analytics or background microphone listener.
-- The microphone starts only after you select it with a provider configured. Upload requires confirmation. The transcript goes into the command editor.
-- An approved AI request sends the full visible desktop snapshot and the goal to the configured provider. Notifications, other apps and visible secrets can be included. Close or cover them first. Pro sends the data through the operator's service.
-- The client does not intentionally save recordings, screenshots, keys or prompt history on disk. OS swap, crash reports and other software are outside its control. Environment variables remain subject to your system's access controls. The Responses request sets store=false. Provider retention policies still apply.
-- Requests use HTTPS without following redirects. An operator you configure can see uploaded data and the Pro token. Verify the origin independently. Keep credentials out of issues, screenshots and source control.
+- Starting a task authorizes automatic input and repeated uploads of your visible screen, goal and recent step metadata until the task ends. Hide sensitive material, including notifications, before starting. The API key is supplied only to OpenAI. A Pro token is supplied to your configured HTTPS origin. Validate a hosted operator independently.
+- Screenshots and voice recordings are processed in memory. Voice uses a separate upload after you select Stop and transcribe. Environment variables, OS memory, provider retention, proxy logs and crash reports have their own controls. The Responses request sets store=false.
+- Local JSONL records cover observations, decisions, risk, approvals, attempted inputs, execution and final state. Typed values are redacted, but provider labels and explanations may contain sensitive screen content. The files are neither encrypted by the app nor tamperproof. Review or delete them under Action logs. Never share them unredacted.
 
-## Limits of action approval
+## Limits
 
-Screen content can mislead a model. Treat hints as untrusted. An explicit approval permits a left click, three wheel steps or a click plus literal single-line input. A click can send a message, grant permission or delete something. You are responsible for checking what is under the marker. The model cannot return scripts, arbitrary keys or typing instructions to the executor.
+Screen instructions are untrusted. Local checks include an allowlist, model risk, visible accessible control labels, foreground stability, pixel rechecks around pointer targets, a step budget and emergency stop. F8 stops subsequent dispatch after the key is received. It cannot undo actions or cancel charges. A request already sent may complete. The mouse-corner PyAutoGUI failsafe remains enabled.
 
-The client rechecks the pixels around the target. A matching image does not prove application identity. Focus can change before input or while typing, and a page can react to a single character. Do not use GlideCue with high-impact actions. Stop discards a pending API result but cannot recall data or cancel charges after transmission.
+Controls can be mislabeled, hidden, localized or inaccessible. Screen content can mislead a model. Detection may miss harmful actions, including sends, deletes and payments. A field can auto-submit or change focus during typing. Avoid irreversible workflows. Approval should only be given when you independently understand what will happen.
 
-## Reporting
-
-Use GitHub private vulnerability reporting under the repository Security tab if enabled. Otherwise open an issue requesting a private contact channel without disclosing the problem or any credentials. Include your version and OS in the private report. Rotate any exposed key at its provider immediately.
+Report privately through GitHub security advisories if enabled. Otherwise request a private contact channel without publishing vulnerability details. Rotate an exposed key immediately.
