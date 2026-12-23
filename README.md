@@ -4,6 +4,8 @@ Give a task by voice or text. GlideCue observes the desktop, asks a vision model
 
 ![GlideCue desktop agent](docs/glidecue.png)
 
+[Download the Windows wheel or Android APK](https://github.com/Boosad96/GlideCue/tree/main/downloads) · [Windows task evidence](https://github.com/Boosad96/GlideCue/actions/runs/51345042296/job/158625812116)
+
 ## Install on Windows
 
 Use a normal, non-admin session with one display. Install [Python 3.12](https://www.python.org/downloads/) and Git. In PowerShell run
@@ -43,5 +45,7 @@ uv build
 ```
 
 The unit suite simulates provider replies. The separate Windows input job uses a dedicated test window, synthetic instructions and a real F8 key event. Completion reports from a model are not independent proof of success.
+
+The Windows task suite opens local browser pages, fills fields and searches test data, writes an email to a local outbox, renames a temporary file through a native test field and enters a note in Notepad. It uses scripted decisions and approvals, with no paid calls or external email delivery.
 
 GlideCue is an independent implementation inspired by [Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). No ChatGPT account session or private API is used. See the [source-available license](LICENSE) for free personal and internal business use.
