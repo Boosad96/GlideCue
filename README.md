@@ -29,6 +29,10 @@ Alternatively install the downloaded source in a virtual environment with `pytho
 - Windows UI Automation inspects the focused control and click target. F8 uses a dedicated Windows message queue. Actions and decisions are logged to `%LOCALAPPDATA%\GlideCue\logs`. Typed values are replaced by lengths. Review the logs privately.
 - **Optional hosted service** accepts an HTTPS origin and Pro token in Settings. Approved screen and voice data then go through that provider. No service secrets or billing code are distributed here. No commercial subscription is needed to bring your own key.
 
+## Android
+
+[Build and run the Android accessibility agent](android/README.md) on a spare Android 11+ device. It shares the Windows model and action schema. The Android adapter works in one app per task and has a visible Stop control.
+
 ## Tests and development
 
 ```sh
